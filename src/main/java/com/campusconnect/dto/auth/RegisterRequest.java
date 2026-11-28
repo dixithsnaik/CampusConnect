@@ -1,0 +1,38 @@
+package com.campusconnect.dto.auth;
+
+import org.hibernate.validator.constraints.URL;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record RegisterRequest(
+    @NotBlank(message = "Name is required")
+    String name,
+    
+    @Email(message = "Invalid email format")
+    String email, 
+    
+    @Pattern(regexp = "^[0-9]{10,15}$", message = "Phone number must be 10-15 digits")
+    String phoneNumber,
+    
+    @NotBlank (message = "Password is required")
+    @Size(min = 6, message = "Password must be at least 6 characters long")
+    String password,
+    
+    @NotBlank(message = "Identity type is required")
+    @Pattern(
+        regexp = "^(STUDENT|OFFICER)$",
+        message = "Identity type must be either STUDENT or OFFICER"
+    )
+    String identityType,
+
+    @NotBlank(message = "Institutional ID is required")
+    String institutionalId,
+
+    // OPTIONAL: Null is allowed, but if sent, must be a valid URL
+    @URL(message = "Invalid resume URL")
+    String resumeUrl
+) {
+}

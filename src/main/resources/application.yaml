@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: campusconnect
 
@@ -16,10 +18,10 @@ spring:
     enabled: true
 
 api:
-  prefix: /api/${API_VERSION:v1}
+  prefix: /apis/${API_VERSION:v1}
 
 jwt:
-  secret: ${JWT_SECRET:Y2FtcHVzY29ubmVjdC1sb2NhbC1kZXYtc2VjcmV0LWtleS0yMDI2}
+  secret: ${JWT_SECRET:Y2FtcHVzY29ubmVjdC1sb2NhbC1kZXYtc2VjcmV0LWtlWT0yMDI2}
   access-expiration: ${JWT_ACCESS_EXPIRATION:900000}
   refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
 
