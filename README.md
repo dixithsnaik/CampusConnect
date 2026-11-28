@@ -39,4 +39,9 @@ Refresh your browser page after the backend is back up.
 
 To stop the services, run `docker compose down`. The database's named volume is
 preserved.
-# CampusConnect
+
+# New Package adding 
+
+```powershell
+.\mvnw.cmd -U dependency:resolve
+```

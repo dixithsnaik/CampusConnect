@@ -3,9 +3,9 @@ spring:
     name: campusconnect
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/campusconnect
-    username: campusconnect
-    password: ${DB_PASSWORD}
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/campusconnect
+    username: ${DB_USERNAME:campusconnect}
+    password: ${DB_PASSWORD:campusconnect}
 
   jpa:
     hibernate:
@@ -14,6 +14,14 @@ spring:
 
   flyway:
     enabled: true
+
+api:
+  prefix: /api/${API_VERSION:v1}
+
+jwt:
+  secret: ${JWT_SECRET:Y2FtcHVzY29ubmVjdC1sb2NhbC1kZXYtc2VjcmV0LWtleS0yMDI2}
+  access-expiration: ${JWT_ACCESS_EXPIRATION:900000}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
 
 server:
   port: 8080
