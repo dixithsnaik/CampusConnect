@@ -11,10 +11,10 @@
 
 ## Section 1 -- Authentication and User Management
 
--   [ ] User registration
--   [ ] Login and logout
--   [ ] JWT-based authentication
--   [ ] Refresh token management
+-   [✔️] User registration
+-   [✔️] Login
+-   [✔️] JWT-based authentication
+-   [✔️] Refresh token management
 -   [ ] Email verification
 -   [ ] Password reset
 -   [ ] Change password
@@ -30,10 +30,10 @@
 -   [ ] Define system roles:
     -   [ ] Student (S)
     -   [ ] Placement Secretary (PS)
-    -   [ ] Assistant Placement Secretary (APS)
+    -   [ ] Assosiate Placement Secretary (APS)
     -   [ ] Placement Officer (PO)
-    -   [ ] Alumni
-    -   [ ] System Administrator
+    -   [ ] Alumni (AL)
+    -   [ ] System Administrator (ADMIN)
 -   [ ] Assign multiple roles to a user
 -   [ ] Role-based access control (RBAC)
 -   [ ] Permission-based authorization

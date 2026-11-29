@@ -8,7 +8,6 @@ import com.campusconnect.model.User;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
-    boolean existsByIdentityTypeAndInstitutionalId(String identityType, String institutionalId);
     Optional<User> findByEmail(String email);
     
 }

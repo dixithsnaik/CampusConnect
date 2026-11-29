@@ -1,5 +1,7 @@
 package com.campusconnect.service.auth;
 
+import java.util.List;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -7,8 +9,15 @@ import com.campusconnect.dto.request.auth.LoginRequest;
 import com.campusconnect.dto.request.auth.RegisterRequest;
 import com.campusconnect.dto.response.auth.AuthResponse;
 import com.campusconnect.model.RefreshToken;
+import com.campusconnect.model.Officer;
+import com.campusconnect.model.Student;
 import com.campusconnect.model.User;
+import com.campusconnect.model.UserRole;
+import com.campusconnect.model.UserRoleType;
+import com.campusconnect.repositories.user.OfficerRepository;
+import com.campusconnect.repositories.user.StudentRepository;
 import com.campusconnect.repositories.user.UserRepository;
+import com.campusconnect.repositories.user.UserRoleRepository;
 import com.campusconnect.security.JwtUtil;
 
 import jakarta.transaction.Transactional;
@@ -19,6 +28,9 @@ import lombok.AllArgsConstructor;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final StudentRepository studentRepository;
+    private final OfficerRepository officerRepository;
+    private final UserRoleRepository userRoleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final RefreshTokenService refreshTokenService;
@@ -30,31 +42,51 @@ public class AuthService {
             throw new IllegalArgumentException("Email is already registered");
         }
 
-        if (userRepository.existsByIdentityTypeAndInstitutionalId(
-                request.identityType(), request.institutionalId().trim())) {
+        String institutionalId = request.institutionalId().trim();
+        boolean institutionalIdExists = request.identityType().equals("STUDENT")
+                ? studentRepository.existsByInstitutionalId(institutionalId)
+                : officerRepository.existsByInstitutionalId(institutionalId);
+        if (institutionalIdExists) {
             throw new IllegalArgumentException("Institutional ID is already registered");
         }
 
         User user = User.builder()
-                .name(request.name().trim())
                 .email(email)
-                .phoneNumber(request.phoneNumber())
                 .passwordHash(passwordEncoder.encode(request.password()))
-                .identityType(request.identityType())
-                .institutionalId(request.institutionalId().trim())
-                .resumeUrl(request.resumeUrl())
                 .build();
 
         User savedUser = userRepository.save(user);
+        UserRoleType initialRole = UserRoleType.valueOf(request.identityType());
+        userRoleRepository.save(UserRole.builder()
+                .user(savedUser)
+                .roleName(initialRole)
+                .build());
 
-        String accessToken = jwtUtil.generateAccessToken(savedUser);
+        if (initialRole == UserRoleType.STUDENT) {
+            studentRepository.save(Student.builder()
+                    .user(savedUser)
+                    .fullName(request.name().trim())
+                    .phoneNumber(request.phoneNumber())
+                    .institutionalId(institutionalId)
+                    .resumeUrl(request.resumeUrl())
+                    .build());
+        } else {
+            officerRepository.save(Officer.builder()
+                    .user(savedUser)
+                    .fullName(request.name().trim())
+                    .phoneNumber(request.phoneNumber())
+                    .institutionalId(institutionalId)
+                    .build());
+        }
+
+        String accessToken = jwtUtil.generateAccessToken(savedUser, List.of(initialRole.name()));
         String refreshToken = refreshTokenService.createRefreshToken(savedUser);
 
         return new AuthResponse(
                 accessToken,
                 refreshToken,
                 savedUser.getEmail(),
-                savedUser.getIdentityType()
+                initialRole.name()
         );
     }
 
@@ -68,14 +100,15 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid email or password");
         }
 
-        String accessToken = jwtUtil.generateAccessToken(user);
+        List<String> roles = getRoles(user);
+        String accessToken = jwtUtil.generateAccessToken(user, roles);
         String refreshToken = refreshTokenService.createRefreshToken(user);
 
         return new AuthResponse(
                 accessToken,
                 refreshToken,
                 user.getEmail(),
-                user.getIdentityType()
+                primaryRole(roles)
         );
     }
 
@@ -85,14 +118,32 @@ public class AuthService {
         User user = tokenEntity.getUser();
 
         refreshTokenService.revokeToken(rawRefreshToken);
-        String newAccessToken = jwtUtil.generateAccessToken(user);
+        List<String> roles = getRoles(user);
+        String newAccessToken = jwtUtil.generateAccessToken(user, roles);
         String newRefreshToken = refreshTokenService.createRefreshToken(user);
 
         return new AuthResponse(
                 newAccessToken,
                 newRefreshToken,
                 user.getEmail(),
-                user.getIdentityType()
+                primaryRole(roles)
         );
+    }
+
+    private List<String> getRoles(User user) {
+        List<String> roles = userRoleRepository.findAllByUser_Id(user.getId()).stream()
+                .map(userRole -> userRole.getRoleName().name())
+                .toList();
+        if (roles.isEmpty()) {
+            throw new IllegalStateException("User has no assigned roles");
+        }
+        return roles;
+    }
+
+    private String primaryRole(List<String> roles) {
+        return List.of("ADMIN", "PO", "APS", "PS", "OFFICER", "STUDENT").stream()
+                .filter(roles::contains)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("User has no assigned roles"));
     }
 }

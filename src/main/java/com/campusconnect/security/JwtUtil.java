@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Date;
 
 @Component
@@ -24,11 +25,11 @@ public class JwtUtil {
         this.accessExpiration = accessExpiration;
     }
 
-    public String generateAccessToken(User user) {
+    public String generateAccessToken(User user, List<String> roles) {
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
-                .claim("role", user.getIdentityType())
+                .claim("roles", roles)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + accessExpiration))
                 .signWith(key)
@@ -39,8 +40,17 @@ public class JwtUtil {
         return parseClaims(token).getSubject();
     }
 
-    public String extractRole(String token) {
-        return parseClaims(token).get("role", String.class);
+    public List<String> extractRoles(String token) {
+        Claims claims = parseClaims(token);
+        Object roles = claims.get("roles");
+        if (roles instanceof List<?> roleList) {
+            return roleList.stream()
+                    .filter(String.class::isInstance)
+                    .map(String.class::cast)
+                    .toList();
+        }
+        String legacyRole = claims.get("role", String.class);
+        return legacyRole == null ? List.of() : List.of(legacyRole);
     }
 
     public boolean isTokenValid(String token) {

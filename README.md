@@ -69,3 +69,102 @@ docker compose -f compose.yaml -f compose.dev.yaml up --build --watch
 docker compose cp .\scripts\clean-db.sql postgres:/tmp/clean-db.sql
 docker compose exec postgres psql -U campusconnect -d campusconnect -v ON_ERROR_STOP=1 -f /tmp/clean-db.sql
 ```
+
+# Database relationship diagram
+
+```mermaid
+erDiagram
+    USERS {
+        BIGINT id PK
+        VARCHAR email UK
+        VARCHAR password_hash
+    }
+    STUDENTS {
+        BIGINT user_id PK, FK
+        BIGINT class_id FK
+        VARCHAR full_name
+        VARCHAR phone_number
+        VARCHAR institutional_id UK
+        VARCHAR resume_name
+        VARCHAR resume_url
+        VARCHAR linkedin_url
+        VARCHAR github_url
+    }
+    OFFICERS {
+        BIGINT user_id PK, FK
+        VARCHAR full_name
+        VARCHAR phone_number
+        VARCHAR institutional_id UK
+        VARCHAR department
+        VARCHAR designation
+    }
+    ACADEMIC_BATCHES {
+        BIGINT id PK
+        VARCHAR name UK
+        SMALLINT start_year
+        SMALLINT end_year
+        DATE graduation_date
+    }
+    ACADEMIC_CLASSES {
+        BIGINT id PK
+        BIGINT batch_id FK
+        VARCHAR class_name
+        VARCHAR section
+    }
+    STUDENT_TECHNICAL_INTERESTS {
+        BIGINT student_user_id PK, FK
+        VARCHAR interest PK
+    }
+    REFRESH_TOKENS {
+        BIGINT id PK
+        BIGINT user_id FK
+        VARCHAR token_hash UK
+        TIMESTAMPTZ expires_at
+        BOOLEAN revoked
+    }
+    USER_ROLES {
+        BIGINT id PK
+        BIGINT user_id FK
+        VARCHAR role_name
+        BIGINT assigned_by FK
+        TIMESTAMPTZ assigned_at
+    }
+    ROLE_ASSIGNMENT_REQUESTS {
+        BIGINT id PK
+        BIGINT user_id FK
+        VARCHAR role_name
+        BIGINT requested_by FK
+        VARCHAR status
+        BIGINT reviewed_by FK
+        TIMESTAMPTZ requested_at
+        TIMESTAMPTZ reviewed_at
+    }
+    STUDENT_ALUMNI_STATUS {
+        BIGINT user_id PK, FK
+        BIGINT batch_id FK
+        DATE graduation_date
+        BOOLEAN is_alumni
+    }
+
+    USERS ||--o| STUDENTS : profile
+    USERS ||--o| OFFICERS : profile
+    ACADEMIC_BATCHES ||--o{ ACADEMIC_CLASSES : contains
+    ACADEMIC_CLASSES o|--o{ STUDENTS : includes
+    STUDENTS ||--o{ STUDENT_TECHNICAL_INTERESTS : has
+    USERS ||--o{ REFRESH_TOKENS : owns
+    USERS ||--o{ USER_ROLES : has
+    USERS o|--o{ USER_ROLES : assigned_by
+    USERS ||--o{ ROLE_ASSIGNMENT_REQUESTS : target
+    USERS ||--o{ ROLE_ASSIGNMENT_REQUESTS : requested_by
+    USERS o|--o{ ROLE_ASSIGNMENT_REQUESTS : reviewed_by
+    STUDENTS ||--|| STUDENT_ALUMNI_STATUS : status_view
+    ACADEMIC_BATCHES o|--o{ STUDENT_ALUMNI_STATUS : determines
+```
+
+`STUDENT_ALUMNI_STATUS` is a database view, not a stored table. It marks a student as an alumnus when the batch's configured `graduation_date` is reached. Deleting a user cascades to their profile, roles, role requests, interests, and refresh tokens.
+
+# Fetch the live database schema
+
+```powerShell
+docker compose exec postgres pg_dump -U campusconnect -d campusconnect --schema-only --no-owner --no-privileges
+```

@@ -18,26 +18,11 @@ import lombok.*;
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
-    
-    @Column(nullable = false)
-    private String name;
+    private Long id;
     
     @Column(nullable = false, unique = true)
     private String email;
     
-    @Column (nullable = false, unique = true)
-    private String phoneNumber;
-    
-    @Column (nullable = false)
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
-    
-    @Column(name = "identity_type", nullable = false)
-    private String identityType;
-
-    @Column(name = "institutional_id", nullable = false)
-    private String institutionalId;
-
-    @Column(name = "resume_url")
-    private String resumeUrl;
 }
