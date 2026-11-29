@@ -18,11 +18,24 @@ docker compose logs -f backend
 
 Press **Ctrl+C** to stop following logs; this does not stop the containers.
 
-## Rebuild after code changes
+## Development mode with automatic reload
 
-The Docker image contains a packaged copy of the application, so saving source
-files does not update the running container. After changing code, rebuild and
-recreate the backend container:
+For development, start the backend in the Maven build image and enable Compose
+Watch:
+
+```powershell
+docker compose -f compose.yaml -f compose.dev.yaml up --build --watch
+```
+
+Compose watches `src` and `pom.xml`, then rebuilds and recreates the backend
+when either changes. Keep this command running while you work; press **Ctrl+C**
+to stop it.
+
+## Rebuild after code changes (default image)
+
+The default Docker image contains a packaged copy of the application, so
+saving source files does not update the running container. After changing code,
+rebuild and recreate the backend container:
 
 ```powershell
 docker compose up --build -d backend
@@ -44,4 +57,15 @@ preserved.
 
 ```powershell
 .\mvnw.cmd -U dependency:resolve
+```
+
+# Strat dev instance
+```powerShell
+docker compose -f compose.yaml -f compose.dev.yaml up --build --watch
+```
+
+# Clean data in db
+```powerShell
+docker compose cp .\scripts\clean-db.sql postgres:/tmp/clean-db.sql
+docker compose exec postgres psql -U campusconnect -d campusconnect -v ON_ERROR_STOP=1 -f /tmp/clean-db.sql
 ```

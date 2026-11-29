@@ -2,7 +2,7 @@ package com.campusconnect.repositories.auth;
 
 import org.springframework.http.ResponseEntity;
 
-import com.campusconnect.dto.auth.RegisterRequest;
+import com.campusconnect.dto.request.auth.RegisterRequest;
 
 public class AuthRepository {
     public ResponseEntity<String> registerUser(RegisterRequest request) {

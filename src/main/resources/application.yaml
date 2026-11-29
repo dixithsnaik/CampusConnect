@@ -18,7 +18,7 @@ spring:
     enabled: true
 
 api:
-  prefix: /apis/${API_VERSION:v1}
+  prefix: /api/${API_VERSION:v1}
 
 jwt:
   secret: ${JWT_SECRET:Y2FtcHVzY29ubmVjdC1sb2NhbC1kZXYtc2VjcmV0LWtlWT0yMDI2}

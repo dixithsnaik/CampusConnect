@@ -1,0 +1,13 @@
+services:
+  backend:
+    build:
+      target: build
+    command: ["./mvnw", "spring-boot:run"]
+    environment:
+      SPRING_DEVTOOLS_RESTART_ENABLED: "true"
+    develop:
+      watch:
+        - action: rebuild
+          path: ./src
+        - action: rebuild
+          path: ./pom.xml
