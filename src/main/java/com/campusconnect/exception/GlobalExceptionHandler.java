@@ -1,5 +1,6 @@
 package com.campusconnect.exception;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,6 +24,11 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .orElse("Request validation failed");
         return ResponseEntity.status(400).body(Map.of("error", msg));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, String>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(403).body(Map.of("error", "Authentication is required or your role is not permitted"));
     }
 
     @ExceptionHandler(Exception.class)

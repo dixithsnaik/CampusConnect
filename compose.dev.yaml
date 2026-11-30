@@ -3,6 +3,8 @@ services:
     build:
       target: build
     command: ["./mvnw", "spring-boot:run"]
+    env_file:
+      - .env
     environment:
       SPRING_DEVTOOLS_RESTART_ENABLED: "true"
     develop:

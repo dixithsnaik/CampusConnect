@@ -7,6 +7,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -49,6 +51,11 @@ public class Student {
 
     @Column(name = "institutional_id", nullable = false, unique = true)
     private String institutionalId;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "profile_status", nullable = false, length = 30)
+    private StudentProfileStatus profileStatus = StudentProfileStatus.PENDING_COMPLETION;
 
     @Column(name = "resume_name")
     private String resumeName;
