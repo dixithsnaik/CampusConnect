@@ -30,6 +30,10 @@ public class StudentInvite {
     @JoinColumn(name = "class_id", nullable = false)
     private AcademicClass academicClass;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "batch_id", nullable = false)
+    private AcademicBatch batch;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "invited_by", nullable = false)
     private User invitedBy;

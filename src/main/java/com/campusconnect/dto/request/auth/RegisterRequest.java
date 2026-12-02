@@ -16,7 +16,7 @@ public record RegisterRequest(
     )
     String email, 
     
-    @Pattern(regexp = "^[0-9]{10,15}$", message = "Phone number must be 10-15 digits")
+    @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be exactly 10 digits")
     String phoneNumber,
     
     @NotBlank (message = "Password is required")
@@ -35,6 +35,18 @@ public record RegisterRequest(
 
     // OPTIONAL: Null is allowed, but if sent, must be a valid URL
     @URL(message = "Invalid resume URL")
-    String resumeUrl
+    String resumeUrl,
+
+    @URL(message = "Invalid LinkedIn URL")
+    String linkedinUrl,
+
+    @URL(message = "Invalid GitHub URL")
+    String githubUrl,
+
+    @Size(max = 150, message = "Department must be at most 150 characters")
+    String department,
+
+    @Size(max = 150, message = "Designation must be at most 150 characters")
+    String designation
 ) {
 }

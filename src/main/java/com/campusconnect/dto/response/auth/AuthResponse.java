@@ -6,7 +6,8 @@ package com.campusconnect.dto.response.auth;
         String  accessToken,
         String refreshToken,
         String email,
-        String role
+        String role,
+        boolean detailsSubmitted
     ) {
     }
 

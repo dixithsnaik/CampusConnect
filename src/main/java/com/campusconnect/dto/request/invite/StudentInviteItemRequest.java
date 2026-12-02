@@ -19,5 +19,8 @@ public record StudentInviteItemRequest(
         String institutionalId,
 
         @NotNull(message = "Class ID is required")
-        Long classId
+        Long classId,
+
+        @NotNull(message = "Batch ID is required")
+        Long batchId
 ) {}

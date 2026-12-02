@@ -43,6 +43,10 @@ public class Student {
     @JoinColumn(name = "class_id")
     private AcademicClass academicClass;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "batch_id")
+    private AcademicBatch batch;
+
     @Column(name = "full_name", nullable = false)
     private String fullName;
 

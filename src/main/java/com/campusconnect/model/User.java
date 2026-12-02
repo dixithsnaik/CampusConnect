@@ -25,4 +25,23 @@ public class User {
     
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+
+    @Column(name = "full_name")
+    private String fullName;
+
+    @Column(name = "phone_number")
+    private String phoneNumber;
+
+    @Column(length = 150)
+    private String department;
+
+    @Column(length = 150)
+    private String designation;
+
+    @Builder.Default
+    @Column(name = "details_submitted", nullable = false)
+    private boolean detailsSubmitted = false;
+
+    @Column(name = "profile_picture_url", length = 2048)
+    private String profilePictureUrl;
 }

@@ -45,4 +45,8 @@ public class Officer {
 
     @Column(length = 150)
     private String designation;
+
+    @Builder.Default
+    @Column(name = "details_submitted", nullable = false)
+    private boolean detailsSubmitted = false;
 }

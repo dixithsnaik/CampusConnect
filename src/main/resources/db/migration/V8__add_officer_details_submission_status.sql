@@ -1,0 +1,2 @@
+ALTER TABLE officers
+    ADD COLUMN details_submitted BOOLEAN NOT NULL DEFAULT FALSE;

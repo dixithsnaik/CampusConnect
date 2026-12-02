@@ -1,35 +1,5 @@
 package com.campusconnect.service.invite;
 
-import com.campusconnect.dto.request.invite.BulkStudentInviteRequest;
-import com.campusconnect.dto.request.invite.CompleteInviteSignupRequest;
-import com.campusconnect.dto.request.invite.SendInviteOtpRequest;
-import com.campusconnect.dto.request.invite.StudentInviteItemRequest;
-import com.campusconnect.dto.response.auth.AuthResponse;
-import com.campusconnect.dto.response.invite.InviteEmailDeliveryResponse;
-import com.campusconnect.dto.response.invite.StudentInviteResponse;
-import com.campusconnect.model.AcademicClass;
-import com.campusconnect.model.Student;
-import com.campusconnect.model.StudentInvite;
-import com.campusconnect.model.StudentProfileStatus;
-import com.campusconnect.model.User;
-import com.campusconnect.model.UserRole;
-import com.campusconnect.model.UserRoleType;
-import com.campusconnect.repositories.academic.AcademicClassRepository;
-import com.campusconnect.repositories.auth.StudentInviteRepository;
-import com.campusconnect.repositories.user.StudentRepository;
-import com.campusconnect.repositories.user.UserRepository;
-import com.campusconnect.repositories.user.UserRoleRepository;
-import com.campusconnect.security.JwtUtil;
-import com.campusconnect.service.auth.RefreshTokenService;
-import com.campusconnect.service.email.EmailDeliveryException;
-import com.campusconnect.service.email.EmailService;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -41,9 +11,42 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.campusconnect.dto.request.invite.BulkStudentInviteRequest;
+import com.campusconnect.dto.request.invite.CompleteInviteSignupRequest;
+import com.campusconnect.dto.request.invite.SendInviteOtpRequest;
+import com.campusconnect.dto.request.invite.StudentInviteItemRequest;
+import com.campusconnect.dto.request.invite.VerifyInviteOtpRequest;
+import com.campusconnect.dto.response.invite.InviteEmailDeliveryResponse;
+import com.campusconnect.dto.response.invite.StudentInviteClassOptionResponse;
+import com.campusconnect.dto.response.invite.StudentInviteResponse;
+import com.campusconnect.model.AcademicBatch;
+import com.campusconnect.model.AcademicClass;
+import com.campusconnect.model.Student;
+import com.campusconnect.model.StudentInvite;
+import com.campusconnect.model.StudentProfileStatus;
+import com.campusconnect.model.User;
+import com.campusconnect.model.UserRole;
+import com.campusconnect.model.UserRoleType;
+import com.campusconnect.repositories.academic.AcademicBatchRepository;
+import com.campusconnect.repositories.academic.AcademicClassRepository;
+import com.campusconnect.repositories.auth.StudentInviteRepository;
+import com.campusconnect.repositories.user.StudentRepository;
+import com.campusconnect.repositories.user.UserRepository;
+import com.campusconnect.repositories.user.UserRoleRepository;
+import com.campusconnect.service.email.EmailDeliveryException;
+import com.campusconnect.service.email.EmailService;
 
 @Service
 public class StudentInviteService {
@@ -54,11 +57,10 @@ public class StudentInviteService {
     private final StudentInviteRepository inviteRepository;
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
+    private final AcademicBatchRepository academicBatchRepository;
     private final AcademicClassRepository academicClassRepository;
     private final UserRoleRepository userRoleRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
-    private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final String frontendUrl;
 
@@ -66,21 +68,19 @@ public class StudentInviteService {
             StudentInviteRepository inviteRepository,
             UserRepository userRepository,
             StudentRepository studentRepository,
+            AcademicBatchRepository academicBatchRepository,
             AcademicClassRepository academicClassRepository,
             UserRoleRepository userRoleRepository,
             PasswordEncoder passwordEncoder,
-            JwtUtil jwtUtil,
-            RefreshTokenService refreshTokenService,
             EmailService emailService,
             @Value("${app.frontend-url}") String frontendUrl) {
         this.inviteRepository = inviteRepository;
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
+        this.academicBatchRepository = academicBatchRepository;
         this.academicClassRepository = academicClassRepository;
         this.userRoleRepository = userRoleRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
-        this.refreshTokenService = refreshTokenService;
         this.emailService = emailService;
         this.frontendUrl = frontendUrl;
     }
@@ -93,6 +93,7 @@ public class StudentInviteService {
         Set<String> batchEmails = new HashSet<>();
         Set<String> batchIds = new HashSet<>();
         Map<Long, AcademicClass> classCache = new HashMap<>();
+        Map<Long, AcademicBatch> batchCache = new HashMap<>();
         List<StudentInvite> toSave = new ArrayList<>();
         Map<StudentInvite, String> rawTokens = new HashMap<>();
 
@@ -118,6 +119,14 @@ public class StudentInviteService {
                     academicClassRepository.findById(id)
                             .orElseThrow(() -> new IllegalArgumentException("Academic class not found: " + id))
             );
+            AcademicBatch batch = batchCache.computeIfAbsent(item.batchId(), id ->
+                    academicBatchRepository.findById(id)
+                            .orElseThrow(() -> new IllegalArgumentException("Academic batch not found: " + id))
+            );
+            if (academicClass.getBatch() != null
+                    && !academicClass.getBatch().getId().equals(batch.getId())) {
+                throw new IllegalArgumentException("Academic class does not belong to the selected batch");
+            }
 
             String rawToken = UUID.randomUUID().toString();
 
@@ -126,6 +135,7 @@ public class StudentInviteService {
                     .fullName(item.fullName().trim())
                     .institutionalId(institutionalId)
                     .academicClass(academicClass)
+                    .batch(batch)
                     .invitedBy(inviter)
                     .inviteTokenHash(hashToken(rawToken))
                     .expiresAt(Instant.now().plus(48, ChronoUnit.HOURS))
@@ -147,6 +157,38 @@ public class StudentInviteService {
         return inviteRepository.findAll().stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentInviteClassOptionResponse> getClassOptions() {
+        List<AcademicBatch> batches = academicBatchRepository.findAllByOrderByStartYearDescNameAsc();
+        List<StudentInviteClassOptionResponse> options = new ArrayList<>();
+        Set<String> optionKeys = new HashSet<>();
+        List<AcademicClass> academicClasses = academicClassRepository.findAll();
+
+        for (AcademicClass academicClass : academicClasses) {
+            if (academicClass.getBatch() != null) {
+                AcademicBatch batch = academicClass.getBatch();
+                if (optionKeys.add(classOptionKey(academicClass, batch.getId()))) {
+                    options.add(toClassOption(academicClass, batch));
+                }
+            }
+        }
+
+        for (AcademicClass academicClass : academicClasses) {
+            if (academicClass.getBatch() != null) continue;
+            for (AcademicBatch batch : batches) {
+                if (optionKeys.add(classOptionKey(academicClass, batch.getId()))) {
+                    options.add(toClassOption(academicClass, batch));
+                }
+            }
+        }
+
+        options.sort(java.util.Comparator
+                .comparing(StudentInviteClassOptionResponse::branch, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(StudentInviteClassOptionResponse::batch, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(StudentInviteClassOptionResponse::section, String.CASE_INSENSITIVE_ORDER));
+        return options;
     }
 
     @Transactional
@@ -195,7 +237,7 @@ public class StudentInviteService {
     }
 
     @Transactional
-    public AuthResponse completeSignup(CompleteInviteSignupRequest request) {
+    public void verifyOtp(VerifyInviteOtpRequest request) {
         StudentInvite invite = validateActiveInvite(request.token());
 
         if (invite.getOtpHash() == null || invite.getOtpExpiresAt() == null) {
@@ -207,6 +249,21 @@ public class StudentInviteService {
         if (!invite.getOtpHash().equals(hashToken(request.otp()))) {
             throw new IllegalArgumentException("Invalid OTP");
         }
+
+        invite.setOtpVerified(true);
+        inviteRepository.save(invite);
+    }
+
+    @Transactional
+    public void completeSignup(CompleteInviteSignupRequest request) {
+        StudentInvite invite = validateActiveInvite(request.token());
+
+        if (!invite.isOtpVerified() || invite.getOtpHash() == null || invite.getOtpExpiresAt() == null) {
+            throw new IllegalArgumentException("Please verify your OTP first");
+        }
+        if (Instant.now().isAfter(invite.getOtpExpiresAt())) {
+            throw new IllegalArgumentException("OTP has expired. Please request a new one");
+        }
         if (userRepository.existsByEmail(invite.getEmail())) {
             throw new IllegalArgumentException("Account already exists for this email");
         }
@@ -214,12 +271,14 @@ public class StudentInviteService {
         User user = User.builder()
                 .email(invite.getEmail())
                 .passwordHash(passwordEncoder.encode(request.password()))
+                .fullName(invite.getFullName())
                 .build();
         User savedUser = userRepository.save(user);
 
         Student student = Student.builder()
                 .user(savedUser)
                 .academicClass(invite.getAcademicClass())
+                .batch(invite.getBatch())
                 .fullName(invite.getFullName())
                 .institutionalId(invite.getInstitutionalId())
                 .profileStatus(StudentProfileStatus.PENDING_COMPLETION)
@@ -236,17 +295,8 @@ public class StudentInviteService {
         invite.setOtpVerified(true);
         invite.setUsed(true);
         invite.setOtpHash(null);
+        invite.setOtpExpiresAt(null);
         inviteRepository.save(invite);
-
-        String accessToken = jwtUtil.generateAccessToken(savedUser, List.of(UserRoleType.STUDENT.name()));
-        String refreshToken = refreshTokenService.createRefreshToken(savedUser);
-
-        return new AuthResponse(
-                accessToken,
-                refreshToken,
-                savedUser.getEmail(),
-                "STUDENT"
-        );
     }
 
     private StudentInvite validateActiveInvite(String rawToken) {
@@ -269,11 +319,29 @@ public class StudentInviteService {
                 invite.getFullName(),
                 invite.getInstitutionalId(),
                 invite.getAcademicClass().getId(),
+                invite.getBatch().getId(),
                 invite.isOtpVerified(),
                 invite.isUsed(),
                 invite.getExpiresAt(),
                 invite.getCreatedAt()
         );
+    }
+
+    private StudentInviteClassOptionResponse toClassOption(
+            AcademicClass academicClass,
+            AcademicBatch batch) {
+        return new StudentInviteClassOptionResponse(
+                academicClass.getId(),
+                batch.getId(),
+                academicClass.getClassName(),
+                batch.getName(),
+                academicClass.getSection());
+    }
+
+    private String classOptionKey(AcademicClass academicClass, Long batchId) {
+        return academicClass.getClassName().toLowerCase(Locale.ROOT)
+                + "\u0000" + batchId
+                + "\u0000" + academicClass.getSection().toLowerCase(Locale.ROOT);
     }
 
     private InviteEmailDeliveryResponse sendInviteEmail(StudentInvite invite, String rawToken) {

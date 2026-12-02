@@ -17,6 +17,7 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private static final String ACCESS_COOKIE = AuthCookieManager.ACCESS_COOKIE;
 
     public JwtAuthFilter(JwtUtil jwtUtil) {
         this.jwtUtil = jwtUtil;
@@ -27,7 +28,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
         return path.contains("/auth/login")
             || path.contains("/auth/register")
-            || path.contains("/auth/refresh");
+            || path.contains("/auth/refresh")
+            || path.contains("/auth/logout");
     }
 
     @Override
@@ -38,9 +40,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
+        String token = authHeader != null && authHeader.startsWith("Bearer ")
+                ? authHeader.substring(7)
+                : findAccessCookie(request);
 
+        if (token != null) {
             if (jwtUtil.isTokenValid(token)) {
                 String email = jwtUtil.extractEmail(token);
                 List<SimpleGrantedAuthority> authorities = jwtUtil.extractRoles(token).stream()
@@ -57,5 +61,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String findAccessCookie(HttpServletRequest request) {
+        if (request.getCookies() == null) return null;
+        for (var cookie : request.getCookies()) {
+            if (ACCESS_COOKIE.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 }

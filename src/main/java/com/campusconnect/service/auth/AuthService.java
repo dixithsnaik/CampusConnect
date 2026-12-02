@@ -11,6 +11,7 @@ import com.campusconnect.dto.response.auth.AuthResponse;
 import com.campusconnect.model.RefreshToken;
 import com.campusconnect.model.Officer;
 import com.campusconnect.model.Student;
+import com.campusconnect.model.StudentProfileStatus;
 import com.campusconnect.model.User;
 import com.campusconnect.model.UserRole;
 import com.campusconnect.model.UserRoleType;
@@ -53,6 +54,10 @@ public class AuthService {
         User user = User.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.password()))
+                .fullName(request.name().trim())
+                .phoneNumber(optionalValue(request.phoneNumber()))
+                .department(optionalValue(request.department()))
+                .designation(optionalValue(request.designation()))
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -66,16 +71,26 @@ public class AuthService {
             studentRepository.save(Student.builder()
                     .user(savedUser)
                     .fullName(request.name().trim())
-                    .phoneNumber(request.phoneNumber())
+                    .phoneNumber(optionalValue(request.phoneNumber()))
                     .institutionalId(institutionalId)
-                    .resumeUrl(request.resumeUrl())
+                    .resumeUrl(optionalValue(request.resumeUrl()))
+                    .linkedinUrl(optionalValue(request.linkedinUrl()))
+                    .githubUrl(optionalValue(request.githubUrl()))
+                    .profileStatus(hasText(request.phoneNumber()) && hasText(request.department())
+                            ? StudentProfileStatus.COMPLETED
+                            : StudentProfileStatus.PENDING_COMPLETION)
                     .build());
         } else {
             officerRepository.save(Officer.builder()
                     .user(savedUser)
                     .fullName(request.name().trim())
-                    .phoneNumber(request.phoneNumber())
+                    .phoneNumber(optionalValue(request.phoneNumber()))
                     .institutionalId(institutionalId)
+                    .department(optionalValue(request.department()))
+                    .designation(optionalValue(request.designation()))
+                    .detailsSubmitted(hasText(request.phoneNumber())
+                            && hasText(request.department())
+                            && hasText(request.designation()))
                     .build());
         }
 
@@ -86,7 +101,8 @@ public class AuthService {
                 accessToken,
                 refreshToken,
                 savedUser.getEmail(),
-                initialRole.name()
+                initialRole.name(),
+                detailsSubmitted(savedUser, initialRole.name())
         );
     }
 
@@ -103,12 +119,14 @@ public class AuthService {
         List<String> roles = getRoles(user);
         String accessToken = jwtUtil.generateAccessToken(user, roles);
         String refreshToken = refreshTokenService.createRefreshToken(user);
+        String role = primaryRole(roles);
 
         return new AuthResponse(
                 accessToken,
                 refreshToken,
                 user.getEmail(),
-                primaryRole(roles)
+                role,
+                detailsSubmitted(user, role)
         );
     }
 
@@ -121,13 +139,40 @@ public class AuthService {
         List<String> roles = getRoles(user);
         String newAccessToken = jwtUtil.generateAccessToken(user, roles);
         String newRefreshToken = refreshTokenService.createRefreshToken(user);
+        String role = primaryRole(roles);
 
         return new AuthResponse(
                 newAccessToken,
                 newRefreshToken,
                 user.getEmail(),
-                primaryRole(roles)
+                role,
+                detailsSubmitted(user, role)
         );
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revokeToken(rawRefreshToken);
+    }
+
+    private boolean detailsSubmitted(User user, String role) {
+        return switch (role) {
+            case "STUDENT" -> studentRepository.findById(user.getId())
+                    .map(student -> student.getProfileStatus() == StudentProfileStatus.COMPLETED)
+                    .orElse(false);
+            case "OFFICER" -> officerRepository.findById(user.getId())
+                    .map(Officer::isDetailsSubmitted)
+                    .orElse(false);
+            default -> user.isDetailsSubmitted();
+        };
+    }
+
+    private String optionalValue(String value) {
+        return hasText(value) ? value.trim() : null;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private List<String> getRoles(User user) {

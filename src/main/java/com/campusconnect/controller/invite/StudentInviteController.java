@@ -4,8 +4,9 @@ import com.campusconnect.dto.request.invite.BulkStudentInviteRequest;
 import com.campusconnect.dto.request.invite.CompleteInviteSignupRequest;
 import com.campusconnect.dto.request.invite.ResendStudentInviteRequest;
 import com.campusconnect.dto.request.invite.SendInviteOtpRequest;
-import com.campusconnect.dto.response.auth.AuthResponse;
+import com.campusconnect.dto.request.invite.VerifyInviteOtpRequest;
 import com.campusconnect.dto.response.invite.InviteEmailDeliveryResponse;
+import com.campusconnect.dto.response.invite.StudentInviteClassOptionResponse;
 import com.campusconnect.dto.response.invite.StudentInviteResponse;
 import com.campusconnect.service.invite.StudentInviteService;
 import jakarta.validation.Valid;
@@ -33,7 +34,7 @@ public class StudentInviteController {
     }
 
     @PostMapping("/invites/students")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER', 'PO')")
     public ResponseEntity<List<InviteEmailDeliveryResponse>> sendBulkInvites(
             @Valid @RequestBody BulkStudentInviteRequest request,
             Authentication authentication) {
@@ -47,13 +48,19 @@ public class StudentInviteController {
     }
 
     @GetMapping("/invites/students")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER', 'PS', 'APS')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER', 'PS', 'APS', 'PO')")
     public ResponseEntity<List<StudentInviteResponse>> getInvites() {
         return ResponseEntity.ok(inviteService.getAllInvites());
     }
 
+    @GetMapping("/invites/students/options")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER', 'PO')")
+    public ResponseEntity<List<StudentInviteClassOptionResponse>> getStudentInviteOptions() {
+        return ResponseEntity.ok(inviteService.getClassOptions());
+    }
+
     @PostMapping("/invite/students/{id}/resend")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OFFICER', 'PO')")
     public ResponseEntity<InviteEmailDeliveryResponse> resendInvite(
             @PathVariable Long id,
             @Valid @RequestBody(required = false) ResendStudentInviteRequest request) {
@@ -72,8 +79,15 @@ public class StudentInviteController {
         ));
     }
 
+    @PostMapping("/invites/verify-otp")
+    public ResponseEntity<Void> verifyOtp(@Valid @RequestBody VerifyInviteOtpRequest request) {
+        inviteService.verifyOtp(request);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/invites/complete-signup")
-    public ResponseEntity<AuthResponse> completeSignup(@Valid @RequestBody CompleteInviteSignupRequest request) {
-        return ResponseEntity.ok(inviteService.completeSignup(request));
+    public ResponseEntity<Void> completeSignup(@Valid @RequestBody CompleteInviteSignupRequest request) {
+        inviteService.completeSignup(request);
+        return ResponseEntity.noContent().build();
     }
 }

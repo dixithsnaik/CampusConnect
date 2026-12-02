@@ -2,13 +2,24 @@
 
 ## Run with Docker Compose
 
-Make sure Docker Desktop is running and the root `.env` file defines
-`DB_PASSWORD`. From the project directory, build and start the application and
-database:
+Make sure Docker Desktop is running and create `.env` from `example.env`. Set
+the database password and real Brevo SMTP credentials if you need email
+delivery. The local `.env` also configures the API version, JWT signing key,
+frontend URL, allowed CORS origin, and initial admin credentials. Set
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` before the first deployment. The backend
+creates that account only when the database has no `ADMIN` role; later starts
+leave existing admin accounts unchanged. From the project directory, build and
+start the application and database:
 
 ```powershell
 docker compose up --build -d
 ```
+
+Login and registration set access, refresh, and role cookies. Access and refresh
+tokens are HttpOnly; the API response includes the user role and
+`detailsSubmitted` flag. Students and placement officers who have not completed
+their profile are directed to role-specific details forms. Flyway applies new
+schema changes, including V8 for officer profile completion, on startup.
 
 Follow the backend logs with:
 

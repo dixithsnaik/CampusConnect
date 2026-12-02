@@ -8,6 +8,7 @@ public record StudentInviteResponse(
         String fullName,
         String institutionalId,
         Long classId,
+        Long batchId,
         boolean otpVerified,
         boolean used,
         Instant expiresAt,
